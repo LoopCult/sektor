@@ -221,10 +221,12 @@ void SektorProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuf
             float mw[4], sumW = 0.0f;
             for (int k = 0; k < 4; ++k) { monSm[k] += sm * ((mon == k + 1 ? 1.0f : 0.0f) - monSm[k]); mw[k] = monSm[k]; sumW += mw[k]; }
             const float side = 0.5f * (l - r), mid = 0.5f * (l + r);
-            const float listen = mw[0] * l + mw[1] * r + mw[2] * mid + mw[3] * side;
+            // L plays only on the left output, R only on the right (so a centred sound audibly loses one side); M and S play on both
+            const float listenL = mw[0] * l + mw[2] * mid + mw[3] * side;
+            const float listenR = mw[1] * r + mw[2] * mid + mw[3] * side;
             const float offW = juce::jmax (0.0f, 1.0f - sumW);
             const float gOut = dimSm * outSm;
-            const float yl = (offW * l + listen) * gOut, yr = (offW * r + listen) * gOut;
+            const float yl = (offW * l + listenL) * gOut, yr = (offW * r + listenR) * gOut;
 
             chL[i] = in[0] + (yl - in[0]) * activeSm;
             if (chR != nullptr) chR[i] = in[1] + (yr - in[1]) * activeSm;

@@ -175,11 +175,34 @@ int main (int argc, char** argv)
         auto monitorOf = [&] (int mode) { auto p = make(); setParam (*p, "monitor", (float) mode); return run (*p, 48000, gen, genR); };
         const auto l = monitorOf (1), r = monitorOf (2), m = monitorOf (3), s = monitorOf (4);
         const double lr = rms (l.l, 24000, 48000), rr = rms (r.r, 24000, 48000), mr = rms (m.l, 24000, 48000), sr = rms (s.l, 24000, 48000);
-        check (std::abs (db (lr) - db (0.5 / std::sqrt (2.0))) < 0.5 && std::abs (rms (l.r, 24000, 48000) - lr) < 1.0e-3, "monitor L: both channels carry the left");
-        check (std::abs (db (rr) - db (0.25 / std::sqrt (2.0))) < 0.5, "monitor R carries the right");
+        check (std::abs (db (lr) - db (0.5 / std::sqrt (2.0))) < 0.5 && rms (l.r, 24000, 48000) < 1.0e-3, "monitor L: the left plays on the left only, the right output is silent");
+        check (std::abs (db (rr) - db (0.25 / std::sqrt (2.0))) < 0.5 && rms (r.l, 24000, 48000) < 1.0e-3, "monitor R: the right plays on the right only, the left output is silent");
         check (std::abs (db (mr) - db (0.375 / std::sqrt (2.0))) < 0.5 && std::abs (db (sr) - db (0.125 / std::sqrt (2.0))) < 0.5, "monitor M and S carry mid and side");
     }
 
+    // 7b. clicks on the monitor buttons of the master column reach the parameter
+    {
+        auto p = make();
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+        ed->setVisible (true);
+        juce::Component* grid = nullptr;
+        for (auto* c : ed->getChildren()) if (c->getHeight() == 66 && c->getWidth() > 80) grid = c;
+        check (grid != nullptr, "the monitor grid is found in the editor");
+        if (grid != nullptr)
+        {
+            auto click = [&] (float fx, float fy)
+            {
+                const juce::Point<float> pos (fx * (float) grid->getWidth(), fy * (float) grid->getHeight());
+                const auto now = juce::Time::getCurrentTime();
+                juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), pos, juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                    grid, grid, now, pos, now, 1, false);
+                grid->mouseDown (e);
+                return (int) std::lround (p->apvts.getRawParameterValue ("monitor")->load());
+            };
+            const int l = click (0.25f, 0.25f), r = click (0.75f, 0.25f), m = click (0.25f, 0.75f), sd = click (0.75f, 0.75f);
+            check (l == 1 && r == 2 && m == 3 && sd == 4, "clicks on L / R / M / S set monitor 1 / 2 / 3 / 4 (got " + juce::String (l) + " " + juce::String (r) + " " + juce::String (m) + " " + juce::String (sd) + ")");
+        }
+    }
     // 8. swap, mono, dim, output, bypass
     {
         auto p = make(); setParam (*p, "swap", 1.0f);
