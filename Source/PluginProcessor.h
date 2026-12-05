@@ -32,6 +32,9 @@ public:
     void setStateInformation (const void*, int) override;
 
     static constexpr int numBands = 5;
+    static constexpr double xoGap = 1.3;                 // every crossover stays at least this far above the one below
+    // the crossovers as they really work: raw values pushed up so they keep their order
+    void effectiveCrossovers (double out[4]) const;
     static const char* bandId (int b);                    // "1" .. "5"
     void resetAllToDefaults();                            // the Init button
 

@@ -110,13 +110,18 @@ void SektorProcessor::prepareToPlay (double sampleRate, int)
     eLL = eRR = eLR = 0.0;
 }
 
+void SektorProcessor::effectiveCrossovers (double out[4]) const
+{
+    for (int i = 0; i < 4; ++i) out[i] = pXo[i]->load();
+    for (int i = 1; i < 4; ++i) out[i] = juce::jmax (out[i], out[i - 1] * xoGap);
+}
+
 void SektorProcessor::updateCrossovers (bool force)
 {
     const int slope = juce::jlimit (0, 2, juce::roundToInt (pSlope->load()));
     // the crossovers keep their order, and stay below Nyquist
     double target[4];
-    for (int i = 0; i < 4; ++i) target[i] = pXo[i]->load();
-    for (int i = 1; i < 4; ++i) target[i] = juce::jmax (target[i], target[i - 1] * 1.3);
+    effectiveCrossovers (target);
     for (auto& t : target) t = juce::jmin (t, 0.42 * sr);
 
     for (int i = 0; i < 4; ++i)

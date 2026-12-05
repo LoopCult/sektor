@@ -1,4 +1,5 @@
 #include <juce_dsp/juce_dsp.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
 #include <cstdio>
@@ -63,6 +64,7 @@ static int snapshot (const juce::File& file, int width)
 {
     auto p = make();
     setParam (*p, "g3", -3.0f); setParam (*p, "w5", 60.0f); setParam (*p, "so4", 1.0f);
+    if (std::getenv ("BADXO")) { setParam (*p, "xo1", 500.0f); setParam (*p, "xo2", 300.0f); }      // out-of-order crossovers: the window must show what really works
     std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
     ed->setVisible (true);
     if (width > 0) ed->setSize (width, juce::roundToInt ((float) width * 520.0f / 860.0f));
@@ -71,10 +73,36 @@ static int snapshot (const juce::File& file, int width)
     juce::AudioBuffer<float> buf (2, 512);
     juce::MidiBuffer midi;
     long t = 0;
+
+    // LOOP=file.wav plays a real loop instead of the synthetic signal (release screenshots)
+    juce::AudioBuffer<float> loop;
+    if (const char* lp = std::getenv ("LOOP"))
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats();
+        if (std::unique_ptr<juce::AudioFormatReader> r { fm.createReaderFor (juce::File (lp)) })
+        {
+            loop.setSize (2, (int) r->lengthInSamples);
+            r->read (&loop, 0, (int) r->lengthInSamples, 0, true, true);
+            if (r->numChannels < 2) loop.copyFrom (1, 0, loop, 0, 0, loop.getNumSamples());
+        }
+    }
+    const long loopStart = std::getenv ("START") ? (long) (juce::String (std::getenv ("START")).getDoubleValue() * kSr) : 0;
+
     for (int slice = 0; slice < 50; ++slice)
     {
         for (int b = 0; b < 8; ++b)
         {
+            if (loop.getNumSamples() > 0)
+            {
+                for (int i = 0; i < 512; ++i, ++t)
+                {
+                    const int pos = (int) ((loopStart + t) % loop.getNumSamples());
+                    buf.setSample (0, i, loop.getSample (0, pos));
+                    buf.setSample (1, i, loop.getSample (1, pos));
+                }
+                p->processBlock (buf, midi);
+                continue;
+            }
             for (int i = 0; i < 512; ++i, ++t)
             {
                 const double sec = (double) t / kSr, env = std::exp (-std::fmod (sec, 0.5) * 5.0);
@@ -143,6 +171,14 @@ int main (int argc, char** argv)
         auto q = make(); setParam (*q, "g5", -6.0f);
         const double down = toneGain (*q, 12000.0);
         check (std::abs (up - 6.0) < 0.6 && std::abs (down + 6.0) < 0.6, "band gain: +6 dB at 500 Hz gives " + juce::String (up, 1) + ", -6 dB at 12 kHz gives " + juce::String (down, 1));
+    }
+
+    // 4b. crossovers keep their order: the labels and chips show the values that really work
+    {
+        auto p = make(); setParam (*p, "xo1", 500.0f); setParam (*p, "xo2", 300.0f); setParam (*p, "xo3", 200.0f);
+        double f[4]; p->effectiveCrossovers (f);
+        const bool ordered = f[0] == 500.0 && std::abs (f[1] - 650.0) < 0.5 && std::abs (f[2] - 845.0) < 0.5 && f[3] >= f[2] * 1.3 - 0.5;
+        check (ordered, "crossovers out of order are pushed up: " + juce::String (f[0], 0) + " / " + juce::String (f[1], 0) + " / " + juce::String (f[2], 0) + " / " + juce::String (f[3], 0) + " Hz");
     }
 
     // 5. width: -100 % makes the band mono, +100 % doubles the side
