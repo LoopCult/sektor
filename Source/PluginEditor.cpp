@@ -230,7 +230,7 @@ private:
     float value = 0.0f;
 };
 
-// Four toggles L / R / M / S for listening to one channel, the mid or the side; a click on the lit one switches back to stereo.
+// Four toggles L / R / Mid / Side for listening to one channel, the mid or the side; a click on the lit one switches back to stereo.
 class MonitorGrid : public juce::Component
 {
 public:
@@ -250,7 +250,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        static const char* labels[4] = { "L", "R", "M", "S" };
+        static const char* labels[4] = { "L", "R", "Mid", "Side" };
         const float gap = 6.0f, w = ((float) getWidth() - gap) / 2.0f, h = ((float) getHeight() - gap) / 2.0f;
         for (int k = 0; k < 4; ++k)
         {

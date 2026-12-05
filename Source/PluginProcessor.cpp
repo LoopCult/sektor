@@ -30,7 +30,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SektorProcessor::createLayou
         l.add (std::make_unique<AudioParameterBool> (ParameterID { "so" + id, 1 }, n + " solo", false));
     }
     // 0 = off, 1 = left, 2 = right, 3 = mid, 4 = side
-    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "monitor", 1 }, "Monitor", StringArray { "Off", "L", "R", "M", "S" }, 0));
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "monitor", 1 }, "Monitor", StringArray { "Off", "L", "R", "Mid", "Side" }, 0));
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "swap", 1 }, "LR swap", false));
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "mono", 1 }, "Mono", false));
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "dim", 1 }, "Dim", false));
